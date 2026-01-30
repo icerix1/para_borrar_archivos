@@ -159,7 +159,7 @@ impl Default for App {
             auto_refresh_at: None,
             scan_started_at: None,
             scan_error: None,
-            cache_status: Some("Cache: cargando...".to_string()),
+            cache_status: Some("Cache: loading...".to_string()),
             cache_writer: None,
             startup_rx: None,
             rx: None,
@@ -197,7 +197,7 @@ impl App {
 
         let roots = default_roots();
         if roots.is_empty() {
-            self.scan_error = Some("No se encontraron unidades/rutas para escanear".to_string());
+            self.scan_error = Some("No drives/paths found to scan".to_string());
             return;
         }
 
@@ -217,7 +217,7 @@ impl App {
         self.scan_error = None;
         self.ui_needs_reset = true;
         self.cache_writer = create_cache_writer();
-        self.cache_status = Some("Escaneo en progreso (guardando cache)".to_string());
+        self.cache_status = Some("Scan in progress (writing cache)".to_string());
         self.scan_started_at = Some(Instant::now());
         self.scanning = true;
 
@@ -260,7 +260,7 @@ impl App {
         self.scan_error = None;
         self.ui_needs_reset = true;
         self.cache_writer = create_cache_writer();
-        self.cache_status = Some("Actualizando desde cache...".to_string());
+        self.cache_status = Some("Refreshing from cache...".to_string());
         self.scan_started_at = Some(Instant::now());
         self.scanning = true;
 
@@ -339,7 +339,7 @@ impl App {
                     self.storage_status_text = if total > 0 {
                         let used = total.saturating_sub(free);
                         format!(
-                            "Almacenamiento: total {} | libre {} | usado {}",
+                            "Storage: total {} | free {} | used {}",
                             format_bytes(total),
                             format_bytes(free),
                             format_bytes(used)
@@ -411,7 +411,7 @@ impl App {
         match final_state {
             Some(FinalState::Done) => {
                 self.scanning = false;
-                self.cache_status = Some("Cache actualizado".to_string());
+                self.cache_status = Some("Cache updated".to_string());
                 if self.job_kind == Some(JobKind::Refresh) {
                     self.entries = std::mem::take(&mut self.job_buffer);
                     self.path_index_dirty = true;
@@ -432,7 +432,7 @@ impl App {
             Some(FinalState::Error(e)) => {
                 self.scanning = false;
                 self.scan_error = Some(e);
-                self.cache_status = Some("No se pudo actualizar el cache".to_string());
+                self.cache_status = Some("Failed to update cache".to_string());
                 self.cache_writer = None;
                 self.rx.take();
                 self.stop.take();
@@ -443,7 +443,7 @@ impl App {
             }
             Some(FinalState::Disconnected) => {
                 self.scanning = false;
-                self.cache_status = Some("Escaneo detenido".to_string());
+                self.cache_status = Some("Scan stopped".to_string());
                 self.cache_writer = None;
                 self.rx.take();
                 self.stop.take();
@@ -618,7 +618,7 @@ export component MainWindow inherits Window {
     callback confirm_cancel();
     callback confirm_delete_now();
 
-    title: "Borrador de archivos";
+    title: "File Cleaner";
     width: 1100px;
     height: 720px;
 
@@ -628,25 +628,25 @@ export component MainWindow inherits Window {
 
         HorizontalBox {
             spacing: 10px;
-            Button { text: "Escanear"; enabled: !root.scanning; clicked => { root.start_scan(); } }
-            Button { text: "Detener"; enabled: root.scanning; clicked => { root.stop_scan(); } }
-            Button { text: "Actualizar"; enabled: !root.scanning && root.total_count > 0; clicked => { root.start_refresh(); } }
-            CheckBox { text: "Permitir borrar protegidos"; checked: root.allow_protected_delete; toggled => { root.toggle_allow_protected(self.checked); } }
+            Button { text: "Scan"; enabled: !root.scanning; clicked => { root.start_scan(); } }
+            Button { text: "Stop"; enabled: root.scanning; clicked => { root.stop_scan(); } }
+            Button { text: "Refresh"; enabled: !root.scanning && root.total_count > 0; clicked => { root.start_refresh(); } }
+            CheckBox { text: "Allow protected deletes"; checked: root.allow_protected_delete; toggled => { root.toggle_allow_protected(self.checked); } }
         }
 
         HorizontalBox {
             spacing: 10px;
-            Text { text: "Tipo:"; }
+            Text { text: "Type:"; }
             ComboBox {
                 model: root.type_options;
                 current-value <=> root.type_current;
                 enabled: !root.scanning;
                 selected(value) => { root.pick_type(value); }
             }
-            Text { text: "Buscar:"; }
+            Text { text: "Search:"; }
             LineEdit {
                 width: 300px;
-                placeholder-text: "Buscar por nombre...";
+                placeholder-text: "Search by name...";
                 text <=> root.query;
                 edited => { root.query_changed(self.text); }
             }
@@ -659,7 +659,7 @@ export component MainWindow inherits Window {
         HorizontalBox {
             spacing: 12px;
             Text { text: root.info_text; }
-            Button { text: "Borrar seleccionados"; enabled: !root.scanning && root.selected_count > 0; clicked => { root.open_batch_delete(); } }
+            Button { text: "Delete selected"; enabled: !root.scanning && root.selected_count > 0; clicked => { root.open_batch_delete(); } }
         }
 
         ScrollView {
@@ -674,8 +674,8 @@ export component MainWindow inherits Window {
                     Text { text: entry.risk; width: 85px; }
                     Text { text: entry.size; width: 90px; }
                     Text { text: entry.path; horizontal-stretch: 1; }
-                    Button { text: "Abrir"; clicked => { root.open_path(entry.path); } }
-                    Button { text: "Borrar"; enabled: entry.can_delete && !root.scanning; clicked => { root.delete_one(entry.path); } }
+                    Button { text: "Open"; clicked => { root.open_path(entry.path); } }
+                    Button { text: "Delete"; enabled: entry.can_delete && !root.scanning; clicked => { root.delete_one(entry.path); } }
                 }
             }
         }
@@ -696,7 +696,7 @@ export component MainWindow inherits Window {
                 padding: 14px;
                 spacing: 10px;
 
-                Text { text: "Vas a borrar permanentemente (sin papelera):"; }
+                Text { text: "You are about to permanently delete (no recycle bin):"; }
                 Text { text: root.confirm_summary; }
 
                 TextEdit {
@@ -705,7 +705,7 @@ export component MainWindow inherits Window {
                     text: root.confirm_preview;
                 }
 
-                Text { text: "Escribí para confirmar:"; }
+                Text { text: "Type to confirm:"; }
                 Text { text: root.confirm_required_phrase; font-weight: 700; }
                 LineEdit { text <=> root.confirm_input; edited => { root.confirm_input_changed(self.text); } }
 
@@ -713,8 +713,8 @@ export component MainWindow inherits Window {
 
                 HorizontalBox {
                     spacing: 10px;
-                    Button { text: "Borrar ahora"; enabled: root.confirm_delete_enabled; clicked => { root.confirm_delete_now(); } }
-                    Button { text: "Cancelar"; clicked => { root.confirm_cancel(); } }
+                    Button { text: "Delete now"; enabled: root.confirm_delete_enabled; clicked => { root.confirm_delete_now(); } }
+                    Button { text: "Cancel"; clicked => { root.confirm_cancel(); } }
                 }
             }
         }
@@ -1160,7 +1160,7 @@ fn main() -> Result<()> {
                     a.storage_status_text = if t > 0 {
                         let used = t.saturating_sub(f);
                         format!(
-                            "Almacenamiento: total {} | libre {} | usado {}",
+                            "Storage: total {} | free {} | used {}",
                             format_bytes(t),
                             format_bytes(f),
                             format_bytes(used)
@@ -1207,12 +1207,12 @@ fn main() -> Result<()> {
                 .map(|t| t.elapsed())
                 .unwrap_or_else(|| Duration::from_secs(0));
             let mut info = format!(
-                "Elementos: {} | Seleccionados: {}",
+                "Items: {} | Selected: {}",
                 a.entries.len(),
                 a.selected_paths.len()
             );
             if a.scanning {
-                info.push_str(&format!(" | Escaneando... {}s", elapsed.as_secs().max(1)));
+                info.push_str(&format!(" | Scanning... {}s", elapsed.as_secs().max(1)));
             }
             ui.set_info_text(info.into());
 
@@ -1222,7 +1222,7 @@ fn main() -> Result<()> {
 
             if let Some(confirm) = &a.confirm {
                 let summary = format!(
-                    "{} elementos | Tamaño listado: {}",
+                    "{} items | Listed size: {}",
                     confirm.paths.len(),
                     format_bytes(confirm.total_size)
                 );
@@ -1288,7 +1288,7 @@ fn format_bytes(bytes: u64) -> String {
 
 fn ext_key(path: &Path, is_dir: bool) -> String {
     if is_dir {
-        return "<carpeta>".to_string();
+        return "<folder>".to_string();
     }
     let ext = path
         .extension()
@@ -1296,7 +1296,7 @@ fn ext_key(path: &Path, is_dir: bool) -> String {
         .unwrap_or("")
         .trim();
     if ext.is_empty() {
-        "<sin ext>".to_string()
+        "<no ext>".to_string()
     } else {
         format!(".{}", ext.to_lowercase())
     }
@@ -1317,7 +1317,7 @@ fn preview_for_paths(paths: &[PathBuf]) -> String {
         preview.push('\n');
     }
     if paths.len() > 50 {
-        preview.push_str(&format!("... y {} más\n", paths.len() - 50));
+        preview.push_str(&format!("... and {} more\n", paths.len() - 50));
     }
     preview
 }
@@ -1672,11 +1672,11 @@ fn open_in_file_manager(path: &std::path::Path) -> std::result::Result<(), Strin
             Command::new("explorer")
                 .arg(clean_for_explorer(path))
                 .spawn()
-                .map_err(|e| format!("No se pudo abrir Explorer: {e}"))?;
+                .map_err(|e| format!("Could not open Explorer: {e}"))?;
             Ok(())
         } else {
             if !path.exists() {
-                return Err(format!("El archivo no existe: {}", path.to_string_lossy()));
+                return Err(format!("File does not exist: {}", path.to_string_lossy()));
             }
 
             let p = clean_for_explorer(path);
@@ -1684,7 +1684,7 @@ fn open_in_file_manager(path: &std::path::Path) -> std::result::Result<(), Strin
                 .arg("/select,")
                 .arg(p)
                 .spawn()
-                .map_err(|e| format!("No se pudo abrir Explorer: {e}"))?;
+                .map_err(|e| format!("Could not open Explorer: {e}"))?;
             Ok(())
         }
     }
@@ -1694,7 +1694,7 @@ fn open_in_file_manager(path: &std::path::Path) -> std::result::Result<(), Strin
         Command::new("open")
             .arg(parent)
             .spawn()
-            .map_err(|e| format!("No se pudo abrir el gestor de archivos: {e}"))?;
+            .map_err(|e| format!("Could not open file manager: {e}"))?;
         Ok(())
     }
     #[cfg(all(not(windows), not(target_os = "macos")))]
@@ -1703,7 +1703,7 @@ fn open_in_file_manager(path: &std::path::Path) -> std::result::Result<(), Strin
         Command::new("xdg-open")
             .arg(parent)
             .spawn()
-            .map_err(|e| format!("No se pudo abrir el gestor de archivos: {e}"))?;
+            .map_err(|e| format!("Could not open file manager: {e}"))?;
         Ok(())
     }
 }
@@ -1723,16 +1723,16 @@ mod tests {
 fn risk_label_for(risk: RiskLevel) -> &'static str {
     match risk {
         RiskLevel::Ok => "OK",
-        RiskLevel::Cuidado => "Cuidado",
-        RiskLevel::NoBorrar => "No borrar",
+        RiskLevel::Cuidado => "Caution",
+        RiskLevel::NoBorrar => "Do not delete",
     }
 }
 
 impl RiskLevel {
     fn required_phrase(self) -> &'static str {
         match self {
-            RiskLevel::Ok | RiskLevel::Cuidado => "BORRAR",
-            RiskLevel::NoBorrar => "BORRAR PROTEGIDO",
+            RiskLevel::Ok | RiskLevel::Cuidado => "DELETE",
+            RiskLevel::NoBorrar => "DELETE PROTECTED",
         }
     }
 }
@@ -1749,21 +1749,21 @@ fn classify_path(path: &std::path::Path, ctx: &RiskContext) -> (RiskLevel, Optio
         &mut reason,
         RiskLevel::NoBorrar,
         lower.starts_with(&ctx.windir),
-        "Archivo de Windows",
+        "Windows file",
     );
     set_risk(
         &mut risk,
         &mut reason,
         RiskLevel::Cuidado,
         lower.starts_with(&ctx.program_files) || lower.starts_with(&ctx.program_files_x86),
-        "Programa instalado (Program Files)",
+        "Installed program (Program Files)",
     );
     set_risk(
         &mut risk,
         &mut reason,
         RiskLevel::Cuidado,
         lower.starts_with(&ctx.program_data),
-        "Datos compartidos del sistema (ProgramData)",
+        "Shared system data (ProgramData)",
     );
 
     if lower.ends_with(".sys") {
@@ -1772,7 +1772,7 @@ fn classify_path(path: &std::path::Path, ctx: &RiskContext) -> (RiskLevel, Optio
             &mut reason,
             RiskLevel::NoBorrar,
             true,
-            "Archivo del sistema (.sys)",
+            "System file (.sys)",
         );
     }
 
@@ -1782,7 +1782,7 @@ fn classify_path(path: &std::path::Path, ctx: &RiskContext) -> (RiskLevel, Optio
             &mut reason,
             RiskLevel::NoBorrar,
             true,
-            "Binario de Windows",
+            "Windows binary",
         );
     }
 
@@ -1798,7 +1798,7 @@ fn classify_path(path: &std::path::Path, ctx: &RiskContext) -> (RiskLevel, Optio
                     &mut reason,
                     RiskLevel::NoBorrar,
                     true,
-                    "Atributo SYSTEM",
+                    "SYSTEM attribute",
                 );
             } else if attrs & FILE_ATTRIBUTE_READONLY.0 != 0 {
                 set_risk(
@@ -1806,7 +1806,7 @@ fn classify_path(path: &std::path::Path, ctx: &RiskContext) -> (RiskLevel, Optio
                     &mut reason,
                     RiskLevel::Cuidado,
                     true,
-                    "Solo lectura",
+                    "Read-only",
                 );
             }
         }
@@ -1964,21 +1964,21 @@ fn load_cache() -> (Vec<FileEntry>, Option<String>) {
     }
 
     let Some(path) = cache_file_path_ndjson() else {
-        return (Vec::new(), Some("Cache: no disponible".to_string()));
+        return (Vec::new(), Some("Cache: unavailable".to_string()));
     };
     let file = match fs::File::open(&path) {
         Ok(f) => f,
-        Err(_) => return (Vec::new(), Some("Cache: vacío".to_string())),
+        Err(_) => return (Vec::new(), Some("Cache: empty".to_string())),
     };
 
     let mut reader = BufReader::new(file);
     let mut first = String::new();
     if reader.read_line(&mut first).is_err() {
-        return (Vec::new(), Some("Cache: inválido".to_string()));
+        return (Vec::new(), Some("Cache: invalid".to_string()));
     }
     let _header: CacheHeader = match serde_json::from_str(first.trim()) {
         Ok(h) => h,
-        Err(_) => return (Vec::new(), Some("Cache: inválido".to_string())),
+        Err(_) => return (Vec::new(), Some("Cache: invalid".to_string())),
     };
 
     let mut entries = Vec::new();
@@ -2015,7 +2015,7 @@ fn load_cache() -> (Vec<FileEntry>, Option<String>) {
     }
 
     let _ = write_cache_bin_all(&entries);
-    let status = Some(format!("Cache cargado: {} archivos", entries.len()));
+    let status = Some(format!("Cache loaded: {} files", entries.len()));
     (entries, status)
 }
 
@@ -2086,7 +2086,7 @@ fn load_cache_bin(path: &Path) -> std::io::Result<(Vec<FileEntry>, Option<String
     if magic != CACHE_BIN_MAGIC {
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidData,
-            "magic inválido",
+            "invalid magic",
         ));
     }
 
@@ -2096,7 +2096,7 @@ fn load_cache_bin(path: &Path) -> std::io::Result<(Vec<FileEntry>, Option<String
     if version != CACHE_BIN_VERSION {
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidData,
-            "versión inválida",
+            "invalid version",
         ));
     }
 
@@ -2157,7 +2157,7 @@ fn load_cache_bin(path: &Path) -> std::io::Result<(Vec<FileEntry>, Option<String
     }
 
     let count = entries.len();
-    Ok((entries, Some(format!("Cache cargado: {} archivos", count))))
+    Ok((entries, Some(format!("Cache loaded: {} files", count))))
 }
 
 fn write_cache_bin_all(entries: &[FileEntry]) -> std::io::Result<()> {
